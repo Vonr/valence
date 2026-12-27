@@ -263,10 +263,56 @@ fn dec_surrogates(second: u8, third: u8, fifth: u8, sixth: u8) -> [u8; 4] {
     ]
 }
 
+const USIZE_BYTES: usize = core::mem::size_of::<usize>();
+
 #[inline]
 fn is_valid_cesu8(text: &JavaStr) -> bool {
-    text.bytes()
-        .all(|b| b != 0 && ((b & !CONT_MASK) == TAG_CONT || utf8_char_width(b) <= 3))
+    const NONASCII_MASK: usize = splat_usize(0x80);
+    const WORD_CONT_MASK: usize = splat_usize(CONT_MASK);
+    const WORD_TAG_CONT: usize = splat_usize(TAG_CONT);
+
+    const F0: usize = splat_usize(0xf0);
+    const F1: usize = splat_usize(0xf1);
+    const F2: usize = splat_usize(0xf2);
+    const F3: usize = splat_usize(0xf3);
+    const F4: usize = splat_usize(0xf4);
+
+    let text = text.as_bytes();
+    let (chunks, text) = text.as_chunks::<USIZE_BYTES>();
+    for chunk in chunks {
+        let word = usize::from_ne_bytes(*chunk);
+
+        let valid = ((word & NONASCII_MASK) == 0 && !nul_in_usize(word))
+            || nul_in_usize((word & !WORD_CONT_MASK) ^ WORD_TAG_CONT)
+                & !nul_in_usize(word ^ F0)
+                & !nul_in_usize(word ^ F1)
+                & !nul_in_usize(word ^ F2)
+                & !nul_in_usize(word ^ F3)
+                & !nul_in_usize(word ^ F4);
+
+        if !valid {
+            return false;
+        }
+    }
+
+    text.iter().copied().all(|b| {
+        (b.is_ascii() && b != 0) || (b & !CONT_MASK) == TAG_CONT || utf8_char_width(b) <= 3
+    })
+}
+
+#[must_use]
+#[inline]
+fn nul_in_usize(word: usize) -> bool {
+    const LOW_MASK: usize = splat_usize(0x01);
+    const HIGH_MASK: usize = splat_usize(0x80);
+
+    (word.wrapping_sub(LOW_MASK) & !word & HIGH_MASK) != 0
+}
+
+#[must_use]
+#[inline]
+const fn splat_usize(byte: u8) -> usize {
+    usize::from_ne_bytes([byte; USIZE_BYTES])
 }
 
 #[inline]
