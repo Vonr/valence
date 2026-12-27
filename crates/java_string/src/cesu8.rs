@@ -386,10 +386,8 @@ fn dec_surrogates(second: u8, third: u8, fifth: u8, sixth: u8) -> [u8; 4] {
 
 #[inline]
 fn is_valid_cesu8(text: &JavaStr) -> bool {
-    text.is_ascii()
-        || text
-            .bytes()
-            .all(|b| b != 0 && ((b & !CONT_MASK) == TAG_CONT || utf8_char_width(b) <= 3))
+    text.bytes()
+        .all(|b| b != 0 && ((b & !CONT_MASK) == TAG_CONT || utf8_char_width(b) <= 3))
 }
 
 #[inline]
