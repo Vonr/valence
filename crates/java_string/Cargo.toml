@@ -11,6 +11,7 @@ license.workspace = true
 serde = ["dep:serde"]
 
 [dependencies]
+hipstr = { version = "0.10", default-features = false, features = ["bytes", "hip"] }
 serde = { version = "1.0.200", optional = true }
 
 [lints]

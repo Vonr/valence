@@ -26,7 +26,7 @@ use crate::{
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 #[repr(transparent)]
 pub struct JavaStr {
-    inner: [u8],
+    pub(crate) inner: [u8],
 }
 
 #[allow(clippy::multiple_inherent_impl)]
