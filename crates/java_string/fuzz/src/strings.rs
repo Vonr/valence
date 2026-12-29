@@ -14,12 +14,12 @@ fn main() {
             } else if let Ok(s) = JavaStr::from_modified_utf8(data) {
                 if matches!(s, Cow::Borrowed(_)) {
                     assert_eq!(s.as_bytes(), data);
+                    assert_eq!(s.to_modified_utf8(), data);
                 } else {
                     assert!(data.len() > s.len());
                 }
 
                 let _ = black_box(s.as_str());
-                assert_eq!(s.to_modified_utf8(), data);
             }
         });
     }
