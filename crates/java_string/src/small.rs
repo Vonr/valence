@@ -218,7 +218,7 @@ impl SmallJavaString {
     #[must_use]
     pub unsafe fn into_string_unchecked(self) -> String {
         // SAFETY: preconditions checked by caller
-        String::from_utf8_unchecked(self.vec.to_vec())
+        unsafe { String::from_utf8_unchecked(self.vec.to_vec()) }
     }
 
     /// See [`String::push_str`].
@@ -366,12 +366,9 @@ impl SmallJavaString {
 
         let next = idx + ch.len_utf8();
         let len = self.len();
+        let slice = self.vec.to_mut_slice().as_mut_ptr();
         unsafe {
-            ptr::copy(
-                self.vec.as_ptr().add(next),
-                self.vec.to_mut_slice().as_mut_ptr().add(idx),
-                len - next,
-            );
+            ptr::copy(slice.add(next), slice.add(idx), len - next);
             self.vec.set_len(len - (next - idx))
         };
         ch
@@ -491,20 +488,15 @@ impl SmallJavaString {
     unsafe fn insert_bytes(&mut self, idx: usize, bytes: &[u8]) {
         let len = self.len();
         let amt = bytes.len();
-        self.vec.reserve(amt);
+
+        let mut vec = self.vec.mutate();
+        vec.reserve(amt);
+        let mptr = vec.as_mut_ptr();
 
         unsafe {
-            ptr::copy(
-                self.vec.as_ptr().add(idx),
-                self.vec.to_mut_slice().as_mut_ptr().add(idx + amt),
-                len - idx,
-            );
-            ptr::copy_nonoverlapping(
-                bytes.as_ptr(),
-                self.vec.to_mut_slice().as_mut_ptr().add(idx),
-                amt,
-            );
-            self.vec.set_len(len + amt);
+            ptr::copy(mptr.add(idx), mptr.add(idx + amt), len - idx);
+            ptr::copy_nonoverlapping(bytes.as_ptr(), mptr.add(idx), amt);
+            vec.set_len(len + amt);
         }
     }
 
