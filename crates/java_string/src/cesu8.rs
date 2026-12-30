@@ -282,22 +282,31 @@ fn is_valid_cesu8(text: &JavaStr) -> bool {
     for chunk in chunks {
         let word = usize::from_ne_bytes(*chunk);
 
-        let valid = ((word & NONASCII_MASK) == 0 && !nul_in_usize(word))
-            || nul_in_usize((word & !WORD_CONT_MASK) ^ WORD_TAG_CONT)
-                & !nul_in_usize(word ^ F0)
-                & !nul_in_usize(word ^ F1)
-                & !nul_in_usize(word ^ F2)
-                & !nul_in_usize(word ^ F3)
-                & !nul_in_usize(word ^ F4);
+        // b == 0
+        if nul_in_usize(word) {
+            return false;
+        }
 
-        if !valid {
+        // b.is_ascii()
+        if word & NONASCII_MASK == 0 {
+            continue;
+        }
+
+        // (b & !CONT_MASK) == TAG_CONT
+        if (word & !WORD_CONT_MASK) ^ WORD_TAG_CONT != 0
+            // utf8_char_width(b) > 3
+            && (nul_in_usize(word ^ F0)
+                || nul_in_usize(word ^ F1)
+                || nul_in_usize(word ^ F2)
+                || nul_in_usize(word ^ F3)
+                || nul_in_usize(word ^ F4))
+        {
             return false;
         }
     }
 
-    text.iter().copied().all(|b| {
-        (b.is_ascii() && b != 0) || (b & !CONT_MASK) == TAG_CONT || utf8_char_width(b) <= 3
-    })
+    text.iter()
+        .all(|&b| b != 0 && ((b & !CONT_MASK) == TAG_CONT || utf8_char_width(b) <= 3))
 }
 
 #[must_use]
